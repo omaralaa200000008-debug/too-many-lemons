@@ -15,6 +15,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Restore signing keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/lemons.jks"
+            echo "KEYSTORE_PATH=$RUNNER_TEMP/lemons.jks" >> "$GITHUB_ENV"
+            echo "keystore restored"
+          else
+            echo "no keystore secret; the build will use the runner's throwaway debug key"
+          fi
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -33,6 +45,9 @@ jobs:
           gradle-version: '8.7'
 
       - name: Build debug APK
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Name and inspect APK
@@ -44,6 +59,8 @@ jobs:
           AAPT2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | head -1)aapt2"
           "$AAPT2" dump badging "$OUT" | head -20
           unzip -l "$OUT" | grep -E 'classes.dex|AndroidManifest.xml'
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/ | head -1)apksigner"
+          "$APKSIGNER" verify --print-certs "$OUT" | grep -E 'certificate DN|SHA-1 digest'
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
