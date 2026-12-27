@@ -35,19 +35,34 @@ jobs:
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Inspect APK
+      - name: Name and inspect APK
         run: |
           APK=app/build/outputs/apk/debug/app-debug.apk
-          ls -l "$APK"
+          OUT=too-many-lemons-2.0.apk
+          cp "$APK" "$OUT"
+          ls -l "$OUT"
           AAPT2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | head -1)aapt2"
-          "$AAPT2" dump badging "$APK" | head -20
-          unzip -l "$APK" | grep -E 'classes.dex|AndroidManifest.xml'
+          "$AAPT2" dump badging "$OUT" | head -20
+          unzip -l "$OUT" | grep -E 'classes.dex|AndroidManifest.xml'
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: Too Many Lemons APK
-          body: Latest debug build of the Too Many Lemons WebView app.
-          files: app/build/outputs/apk/debug/app-debug.apk
+          body: Latest build of the Too Many Lemons WebView app. v2 fixes the black screen (normal Chrome user agent, full WebView settings, loading and error screens).
+          files: too-many-lemons-2.0.apk
           fail_on_unmatched_files: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Remove older APK assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view latest --json assets --jq '.assets[].name' | while read -r name; do
+            if [ -n "$name" ] && [ "$name" != "too-many-lemons-2.0.apk" ]; then
+              gh release delete-asset latest "$name" --yes || true
+            fi
+          done
+          gh release view latest --json assets --jq '.assets[] | "\(.name) \(.size)"'
