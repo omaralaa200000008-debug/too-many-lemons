@@ -355,6 +355,9 @@ class MainActivity : Activity() {
     }
 
     private fun loadGame() {
+        // Drop callbacks from an earlier load so a stale timeout or blank-page
+        // check cannot fire over the load that is starting now.
+        handler.removeCallbacksAndMessages(null)
         pageFinished = false
         failed = false
         notes.clear()
